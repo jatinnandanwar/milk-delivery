@@ -27,6 +27,11 @@ router.put(
       .optional()
       .isMobilePhone()
       .withMessage('Please provide a valid phone number'),
+    body('email')
+      .optional()
+      .isEmail()
+      .withMessage('Please provide a valid email')
+      .normalizeEmail(),
   ],
   updateProfile
 );

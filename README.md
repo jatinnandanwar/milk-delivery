@@ -24,7 +24,7 @@ A comprehensive REST API for a milk delivery application built with Node.js, Exp
 - **Database**: MongoDB (Mongoose)
 - **Storage**: Cloudinary
 - **Authentication**: JWT (Access & Refresh Tokens)
-- **OTP Service**: Twilio
+- **OTP Service**: 2Factor
 - **Push Notifications**: Firebase Cloud Messaging (FCM)
 - **Email Service**: Nodemailer (SMTP)
 
@@ -45,7 +45,7 @@ cp .env.example .env
    - MongoDB connection string
    - JWT secrets
    - Cloudinary credentials
-   - Twilio credentials (for OTP)
+   - 2Factor API key (for OTP)
    - Firebase service account key (for push notifications)
    - SMTP credentials (for email notifications)
 
@@ -61,8 +61,9 @@ npm start
 ## API Endpoints
 
 ### Authentication
-- `POST /api/auth/request-otp` - Send OTP to mobile
-- `POST /api/auth/verify-otp` - Verify OTP and login/register
+- `POST /api/auth/request-otp` - Send OTP to mobile (returns isNewUser flag)
+- `POST /api/auth/verify-otp` - Verify OTP and login/register automatically
+- `GET /api/auth/me` - Get current authenticated user
 - `POST /api/auth/refresh` - Refresh access token
 - `POST /api/auth/logout` - Logout user
 - `DELETE /api/auth/delete-account` - Soft delete user account

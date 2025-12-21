@@ -47,6 +47,10 @@ const userSchema = new mongoose.Schema(
       default: 'customer',
     },
     addresses: [addressSchema],
+    assignedDeliveryBoy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+    },
     isActive: {
       type: Boolean,
       default: true,
@@ -88,7 +92,6 @@ userSchema.methods.matchPassword = async function (enteredPassword) {
 };
 
 // Index for faster queries
-userSchema.index({ phoneNumber: 1 });
 userSchema.index({ email: 1 });
 userSchema.index({ role: 1 });
 userSchema.index({ isDeleted: 1 });

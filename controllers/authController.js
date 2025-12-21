@@ -208,12 +208,16 @@ exports.requestOTP = async (req, res) => {
 
     const { phoneNumber } = req.body;
 
+    // Check if user exists
+    const existingUser = await User.findOne({ phoneNumber, isDeleted: false });
+
     // Send OTP
     const { otp, expiresAt } = await sendOTP(phoneNumber);
 
     res.status(200).json({
       success: true,
       message: 'OTP sent successfully',
+      isNewUser: !existingUser,
       expiresAt,
     });
   } catch (error) {
@@ -238,10 +242,10 @@ exports.verifyOTP = async (req, res) => {
       });
     }
 
-    const { phoneNumber, otp, name } = req.body;
+    const { phoneNumber, otp } = req.body;
 
     // Verify OTP
-    const verification = verifyOTP(phoneNumber, otp);
+    const verification = await verifyOTP(phoneNumber, otp);
     if (!verification.valid) {
       return res.status(400).json({
         success: false,
@@ -256,21 +260,14 @@ exports.verifyOTP = async (req, res) => {
       // Register new user
       user = await User.create({
         phoneNumber,
-        name: name || '',
         role: 'customer',
       });
 
       // Send welcome email if email is provided
-      if (user.email) {
-        const { sendWelcomeEmail } = require('../services/emailService');
-        sendWelcomeEmail(user.email, user.name).catch(console.error);
-      }
-    } else {
-      // Update name if provided
-      if (name && name !== user.name) {
-        user.name = name;
-        await user.save();
-      }
+      // if (user.email) {
+      //   const { sendWelcomeEmail } = require('../services/emailService');
+      //   sendWelcomeEmail(user.email, user.name).catch(console.error);
+      // }
     }
 
     // Generate tokens
@@ -373,6 +370,26 @@ exports.logout = async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Error logging out',
+      error: error.message,
+    });
+  }
+};
+
+// @desc    Get current user
+// @route   GET /api/auth/me
+// @access  Private
+exports.getMe = async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id).select('-password -refreshTokens');
+
+    res.status(200).json({
+      success: true,
+      data: user,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: 'Error fetching user',
       error: error.message,
     });
   }

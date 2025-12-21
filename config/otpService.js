@@ -1,90 +1,96 @@
-const twilio = require('twilio');
-
-// For development/testing, you can use a simple in-memory OTP store
-// In production, use Redis or database
-const otpStore = new Map();
-
-const twilioClient = process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN
-  ? twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN)
-  : null;
+const axios = require('axios');
+const OTP = require('../models/OTP');
 
 // Generate 6-digit OTP
 const generateOTP = () => {
   return Math.floor(100000 + Math.random() * 900000).toString();
 };
 
-// Send OTP via Twilio
+// Send OTP via 2Factor
 const sendOTP = async (phoneNumber) => {
   const otp = generateOTP();
-  const expiresAt = new Date(Date.now() + process.env.OTP_EXPIRE_MINUTES * 60 * 1000);
+  const expiresAt = new Date(Date.now() + process.env.OTP_EXPIRE_MINUTES   * 60 * 1000);
 
-  // Store OTP
-  otpStore.set(phoneNumber, {
-    otp,
-    expiresAt,
-    attempts: 0,
-  });
+  try {
+    // Delete any existing OTP for this phone number
+    await OTP.deleteMany({ phoneNumber });
 
-  // Send via Twilio if configured
-  if (twilioClient && process.env.TWILIO_PHONE_NUMBER) {
-    try {
-      await twilioClient.messages.create({
-        body: `Your milk delivery OTP is: ${otp}. Valid for ${process.env.OTP_EXPIRE_MINUTES} minutes.`,
-        from: process.env.TWILIO_PHONE_NUMBER,
-        to: phoneNumber,
-      });
-    } catch (error) {
-      console.error('Twilio error:', error);
-      // For development, log OTP to console
-      console.log(`OTP for ${phoneNumber}: ${otp}`);
+    // Store OTP in database
+    await OTP.create({
+      phoneNumber,
+      otp,
+      expiresAt,
+      attempts: 0,
+    });
+
+    // Send via 2Factor if API key is configured
+    if (process.env.TWOFACTOR_API_KEY) {
+      try {
+        // Format phone number with +91 prefix if not present
+        // const formattedPhone = phoneNumber.startsWith('+') ? phoneNumber : `+91${phoneNumber.replace(/^91/, '')}`;
+
+        // const url = `https://2factor.in/API/V1/${process.env.TWOFACTOR_API_KEY}/SMS/${formattedPhone}/${otp}/DRP`;
+
+        // const response = await axios.get(url);
+
+        // // 2Factor API typically returns success status
+        // if (response.data && response.data.Status !== 'Success') {
+        //   throw new Error('Failed to send OTP via 2Factor');
+        // }
+      } catch (error) {
+        console.error('2Factor error:', error.response?.data || error.message);
+        // For development, log OTP to console
+        console.log(`OTP for ${phoneNumber}: ${otp}`);
+      }
+    } else {
+      // Development mode - log OTP to console
+      console.log(`\n=== OTP for ${phoneNumber} ===`);
+      console.log(`OTP: ${otp}`);
+      console.log(`Expires at: ${expiresAt}\n`);
     }
-  } else {
-    // Development mode - log OTP to console
-    console.log(`\n=== OTP for ${phoneNumber} ===`);
-    console.log(`OTP: ${otp}`);
-    console.log(`Expires at: ${expiresAt}\n`);
-  }
 
-  return { otp, expiresAt };
+    return { otp, expiresAt };
+  } catch (error) {
+    console.error('Error storing OTP:', error.message);
+    throw new Error('Failed to send OTP');
+  }
 };
 
 // Verify OTP
-const verifyOTP = (phoneNumber, providedOTP) => {
-  const stored = otpStore.get(phoneNumber);
+const verifyOTP = async (phoneNumber, providedOTP) => {
+  try {
+    const stored = await OTP.findOne({ phoneNumber });
 
-  if (!stored) {
-    return { valid: false, message: 'OTP not found or expired' };
-  }
-
-  if (new Date() > stored.expiresAt) {
-    otpStore.delete(phoneNumber);
-    return { valid: false, message: 'OTP expired' };
-  }
-
-  if (stored.attempts >= 3) {
-    otpStore.delete(phoneNumber);
-    return { valid: false, message: 'Too many attempts. Please request a new OTP' };
-  }
-
-  stored.attempts += 1;
-
-  if (stored.otp !== providedOTP) {
-    return { valid: false, message: 'Invalid OTP' };
-  }
-
-  // OTP verified successfully
-  otpStore.delete(phoneNumber);
-  return { valid: true, message: 'OTP verified' };
-};
-
-// Clean up expired OTPs
-setInterval(() => {
-  for (const [phone, data] of otpStore.entries()) {
-    if (new Date() > data.expiresAt) {
-      otpStore.delete(phone);
+    if (!stored) {
+      return { valid: false, message: 'OTP not found or expired' };
     }
+
+    if (new Date() > stored.expiresAt) {
+      await OTP.deleteOne({ _id: stored._id });
+      return { valid: false, message: 'OTP expired' };
+    }
+
+    if (stored.attempts >= 3) {
+      await OTP.deleteOne({ _id: stored._id });
+      return { valid: false, message: 'Too many attempts. Please request a new OTP' };
+    }
+
+    // Increment attempts
+    stored.attempts += 1;
+    await stored.save();
+
+    if (stored.otp !== providedOTP) {
+      return { valid: false, message: 'Invalid OTP' };
+    }
+
+    // OTP verified successfully - delete it
+    await OTP.deleteOne({ _id: stored._id });
+    return { valid: true, message: 'OTP verified' };
+  } catch (error) {
+    console.error('Error verifying OTP:', error.message);
+    return { valid: false, message: 'Error verifying OTP' };
   }
-}, 60000); // Clean every minute
+};
 
 module.exports = {
   sendOTP,

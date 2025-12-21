@@ -32,7 +32,22 @@ router.get('/cctv/:deliveryId', protect, getCCTVVideo);
 // ==================== DELIVERY BOY ROUTES ====================
 
 // @route   POST /api/delivery/login
-router.post('/login', deliveryBoyLogin);
+router.post(
+  '/login',
+  [
+    body('phoneNumber')
+      .notEmpty()
+      .withMessage('Phone number is required')
+      .isMobilePhone()
+      .withMessage('Please provide a valid phone number'),
+    body('otp')
+      .notEmpty()
+      .withMessage('OTP is required')
+      .isLength({ min: 6, max: 6 })
+      .withMessage('OTP must be 6 digits'),
+  ],
+  deliveryBoyLogin
+);
 
 // @route   GET /api/delivery/list/today
 router.get('/list/today', protect, authorize('delivery_boy'), getTodayAssignedDeliveries);

@@ -56,6 +56,9 @@ exports.createSubscription = async (req, res) => {
     const { product, variant, quantity, schedule, customDays, startDate, endDate, address } =
       req.body;
 
+    // Get user details
+    const user = await User.findById(req.user.id).select('addresses assignedDeliveryBoy');
+
     // Get product details
     const productDoc = await Product.findById(product);
     if (!productDoc || !productDoc.isActive) {
@@ -80,7 +83,6 @@ exports.createSubscription = async (req, res) => {
     // Get user address if not provided
     let deliveryAddress = address;
     if (!deliveryAddress) {
-      const user = await User.findById(req.user.id);
       const defaultAddress = user.addresses.find((addr) => addr.isDefault);
       if (!defaultAddress) {
         return res.status(400).json({
@@ -118,10 +120,27 @@ exports.createSubscription = async (req, res) => {
       product,
       scheduledDate: date,
       amount: variantData.price * (quantity || 1),
-      status: 'pending',
+      status: user.assignedDeliveryBoy ? 'assigned' : 'pending',
+      deliveryBoy: user.assignedDeliveryBoy || undefined,
+      location: {
+        latitude: deliveryAddress.coordinates?.latitude,
+        longitude: deliveryAddress.coordinates?.longitude,
+        address: `${deliveryAddress.addressLine1}, ${deliveryAddress.city}, ${deliveryAddress.state} ${deliveryAddress.pincode}`,
+      },
     }));
 
     await Delivery.insertMany(deliveries);
+
+    // If user has assigned delivery boy, notify them
+    if (user.assignedDeliveryBoy) {
+      await Notification.create({
+        user: user.assignedDeliveryBoy,
+        title: 'New Deliveries Assigned',
+        message: `New deliveries have been assigned to you`,
+        type: 'delivery',
+        relatedId: subscription._id,
+      });
+    }
 
     // Send push notification
     // const { sendPushNotification } = require('../services/notificationService');
@@ -239,6 +258,10 @@ exports.updateSubscription = async (req, res) => {
       });
     }
 
+    // Store old values to check for changes
+    const oldSchedule = subscription.schedule;
+    const oldCustomDays = subscription.customDays;
+
     // Update allowed fields
     const { quantity, address, schedule, customDays } = req.body;
 
@@ -254,10 +277,61 @@ exports.updateSubscription = async (req, res) => {
 
     const updatedSubscription = await subscription.save();
 
+    // If schedule changed, regenerate deliveries
+    if (schedule && (schedule !== oldSchedule || JSON.stringify(customDays || []) !== JSON.stringify(oldCustomDays))) {
+      // Delete future deliveries
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      await Delivery.deleteMany({
+        subscription: subscription._id,
+        scheduledDate: { $gte: today },
+        status: { $in: ['pending', 'assigned'] }
+      });
+
+      // Generate new delivery dates
+      const deliveryDates = generateDeliveryDates(schedule, customDays, subscription.startDate, subscription.endDate);
+
+      // Get user for delivery boy
+      const user = await User.findById(req.user.id).select('assignedDeliveryBoy');
+
+      // Create new deliveries
+      const deliveries = deliveryDates
+        .filter(date => date >= today)
+        .map((date) => ({
+          subscription: subscription._id,
+          user: req.user.id,
+          product: subscription.product,
+          scheduledDate: date,
+          amount: subscription.variant.price * subscription.quantity,
+          status: user.assignedDeliveryBoy ? 'assigned' : 'pending',
+          deliveryBoy: user.assignedDeliveryBoy || undefined,
+          location: {
+            latitude: subscription.address.coordinates?.latitude,
+            longitude: subscription.address.coordinates?.longitude,
+            address: `${subscription.address.addressLine1}, ${subscription.address.city}, ${subscription.address.state} ${subscription.address.pincode}`,
+          },
+        }));
+
+      if (deliveries.length > 0) {
+        await Delivery.insertMany(deliveries);
+
+        // Notify delivery boy if assigned
+        if (user.assignedDeliveryBoy) {
+          await Notification.create({
+            user: user.assignedDeliveryBoy,
+            title: 'Deliveries Updated',
+            message: `Deliveries for subscription have been updated`,
+            type: 'delivery',
+            relatedId: subscription._id,
+          });
+        }
+      }
+    }
+
     res.status(200).json({
       success: true,
       message: 'Subscription updated successfully',
-      data: subscription,
+      data: updatedSubscription,
     });
   } catch (error) {
     res.status(500).json({
@@ -290,6 +364,18 @@ exports.pauseSubscription = async (req, res) => {
     subscription.pausedUntil = pausedUntil ? new Date(pausedUntil) : null;
 
     await subscription.save();
+
+    // Cancel future deliveries
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    await Delivery.updateMany(
+      {
+        subscription: subscription._id,
+        scheduledDate: { $gte: today },
+        status: { $in: ['pending', 'assigned'] }
+      },
+      { status: 'cancelled' }
+    );
 
     res.status(200).json({
       success: true,
@@ -326,6 +412,36 @@ exports.resumeSubscription = async (req, res) => {
     subscription.pausedUntil = null;
 
     await subscription.save();
+
+    // Reactivate cancelled deliveries
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    // Get user for delivery boy assignment
+    const user = await User.findById(req.user.id).select('assignedDeliveryBoy');
+
+    await Delivery.updateMany(
+      {
+        subscription: subscription._id,
+        scheduledDate: { $gte: today },
+        status: 'cancelled'
+      },
+      {
+        status: user.assignedDeliveryBoy ? 'assigned' : 'pending',
+        deliveryBoy: user.assignedDeliveryBoy || undefined
+      }
+    );
+
+    // Notify delivery boy if assigned
+    if (user.assignedDeliveryBoy) {
+      await Notification.create({
+        user: user.assignedDeliveryBoy,
+        title: 'Deliveries Resumed',
+        message: `Deliveries for subscription have been resumed`,
+        type: 'delivery',
+        relatedId: subscription._id,
+      });
+    }
 
     res.status(200).json({
       success: true,

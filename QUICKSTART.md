@@ -5,7 +5,7 @@
 - Node.js (v14 or higher)
 - MongoDB (local or MongoDB Atlas)
 - Cloudinary account (for file storage)
-- Twilio account (for OTP - optional, can use console logs in development)
+- 2Factor account (for OTP - optional, can use console logs in development)
 
 ## Installation Steps
 
@@ -23,7 +23,7 @@
    - MongoDB connection string
    - JWT secrets (generate strong random strings)
    - Cloudinary credentials
-   - Twilio credentials (optional for development)
+   - 2Factor API key (optional for development)
 
 3. **Start MongoDB**
    Make sure MongoDB is running on your system or use MongoDB Atlas connection string.
@@ -61,7 +61,7 @@ curl -X POST http://localhost:5000/api/auth/request-otp \
   -d '{"phoneNumber": "+1234567890"}'
 ```
 
-Check console for OTP (in development mode without Twilio).
+Check console for OTP (in development mode without 2Factor).
 
 ### 3. Verify OTP and Login
 ```bash
@@ -85,7 +85,7 @@ curl http://localhost:5000/api/products \
 
 ## Important Notes
 
-1. **OTP in Development**: Without Twilio configured, OTPs will be logged to console.
+1. **OTP in Development**: Without 2Factor configured, OTPs will be logged to console.
 2. **File Uploads**: Product images and delivery proofs are uploaded to Cloudinary.
 3. **Roles**: 
    - `customer` - Default role for new users
@@ -101,7 +101,7 @@ curl http://localhost:5000/api/products \
 ## Next Steps
 
 - Set up your frontend application
-- Configure Twilio for production OTP
+- Configure 2Factor for production OTP
 - Set up proper error monitoring
 - Configure CORS for your frontend domain
 - Set up SSL/HTTPS for production

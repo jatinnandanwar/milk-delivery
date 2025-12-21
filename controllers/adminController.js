@@ -271,3 +271,68 @@ exports.getSubscriptionMetrics = async (req, res) => {
   }
 };
 
+// @desc    Create a delivery boy account
+// @route   POST /api/admin/delivery-boys
+// @access  Private/Admin
+exports.createDeliveryBoy = async (req, res) => {
+  try {
+    const { phoneNumber, name, vehicleNumber, licenseNumber, address } = req.body;
+
+    if (!phoneNumber || !name) {
+      return res.status(400).json({
+        success: false,
+        message: 'Phone number and name are required',
+      });
+    }
+
+    // Verify OTP
+    // const { verifyOTP } = require('../config/otpService');
+    // const verification = verifyOTP(phoneNumber, otp);
+    // if (!verification.valid) {
+    //   return res.status(400).json({
+    //     success: false,
+    //     message: verification.message,
+    //   });
+    // }
+
+    // Check if delivery boy already exists
+    const existing = await User.findOne({ phoneNumber });
+    if (existing) {
+      return res.status(400).json({
+        success: false,
+        message: 'Delivery boy already exists with this phone number',
+      });
+    }
+
+    // Create delivery boy user
+    const deliveryBoy = await User.create({
+      phoneNumber,
+      name,
+      role: 'delivery_boy',
+      vehicleNumber,
+      licenseNumber,
+      addresses: address ? [address] : [],
+      isActive: true,
+    });
+
+    res.status(201).json({
+      success: true,
+      message: 'Delivery boy created successfully',
+      data: {
+        id: deliveryBoy._id,
+        phoneNumber: deliveryBoy.phoneNumber,
+        name: deliveryBoy.name,
+        role: deliveryBoy.role,
+        vehicleNumber: deliveryBoy.vehicleNumber,
+        licenseNumber: deliveryBoy.licenseNumber,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: 'Error creating delivery boy',
+      error: error.message,
+    });
+  }
+};
+

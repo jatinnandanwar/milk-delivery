@@ -4,6 +4,7 @@ const { body } = require('express-validator');
 const {
   getOptimizedRoutes,
   reassignDelivery,
+  assignDeliveries,
 } = require('../controllers/deliveryController');
 const { protect, authorize } = require('../middleware/auth');
 
@@ -20,6 +21,9 @@ router.put(
   [body('deliveryBoyId').notEmpty().withMessage('Delivery boy ID is required')],
   reassignDelivery
 );
+
+// @route   POST /api/admin/delivery/assign   // :Todo Assign deliveries  extra route
+router.post('/assign', assignDeliveries);
 
 module.exports = router;
 

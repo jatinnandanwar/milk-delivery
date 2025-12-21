@@ -34,7 +34,6 @@ const deviceSchema = new mongoose.Schema(
 
 // Indexes
 deviceSchema.index({ user: 1 });
-deviceSchema.index({ fcmToken: 1 });
 deviceSchema.index({ deviceId: 1 });
 
 module.exports = mongoose.model('Device', deviceSchema);

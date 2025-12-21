@@ -109,25 +109,20 @@ CLOUDINARY_API_SECRET=abcdefghijklmnopqrstuvwxyz123456789
 
 ---
 
-### 5. Twilio Configuration (Optional - for OTP SMS)
+### 5. 2Factor Configuration (Optional - for OTP SMS)
 
 **Note:** If not configured, OTP will be logged to console in development mode.
 
-1. Sign up at [Twilio](https://www.twilio.com/)
-2. Get Account SID and Auth Token from Dashboard
-3. Get a phone number
+1. Sign up at [2Factor](https://2factor.in/)
+2. Get your API key from Dashboard
 
 ```env
-TWILIO_ACCOUNT_SID=ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-TWILIO_AUTH_TOKEN=your_auth_token_here
-TWILIO_PHONE_NUMBER=+1234567890
+TWOFACTOR_API_KEY=55ac5ecf-14e2-11ef-8b60-0200cd936042
 ```
 
 **Example:**
 ```env
-TWILIO_ACCOUNT_SID=ACa1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6
-TWILIO_AUTH_TOKEN=your_twilio_auth_token_here_32_chars_long
-TWILIO_PHONE_NUMBER=+15551234567
+TWOFACTOR_API_KEY=55ac5ecf-14e2-11ef-8b60-0200cd936042
 ```
 
 **OTP Expiry:**
@@ -246,10 +241,8 @@ CLOUDINARY_CLOUD_NAME=my-cloud-name
 CLOUDINARY_API_KEY=123456789012345
 CLOUDINARY_API_SECRET=abcdefghijklmnopqrstuvwxyz123456789
 
-# Twilio (Optional)
-TWILIO_ACCOUNT_SID=ACa1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6
-TWILIO_AUTH_TOKEN=your_twilio_auth_token_here
-TWILIO_PHONE_NUMBER=+15551234567
+# 2Factor (Optional)
+TWOFACTOR_API_KEY=55ac5ecf-14e2-11ef-8b60-0200cd936042
 OTP_EXPIRE_MINUTES=10
 
 # Firebase
@@ -314,11 +307,11 @@ curl http://localhost:5000/api/health
 - For Gmail: Use App Password, not regular password
 - Check SMTP port and security settings
 
-### Twilio OTP Not Working
-- Verify account is active
-- Check phone number format (+country code)
-- Verify account balance
-- Check Twilio logs in dashboard
+### 2Factor OTP Not Working
+- Verify API key is correct
+- Check phone number format (+91 for India)
+- Verify account balance/credits
+- Check 2Factor dashboard for delivery status
 
 ---
 

@@ -15,7 +15,8 @@ const initializeFirebase = () => {
       return null;
     }
 
-    const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY);
+    // const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY);
+    var serviceAccount = require("../milk-delivery-8c829-firebase-adminsdk-fbsvc-9d4e35f116.json");
 
     admin.initializeApp({
       credential: admin.credential.cert(serviceAccount),

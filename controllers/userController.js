@@ -43,7 +43,7 @@ exports.updateProfile = async (req, res) => {
       });
     }
 
-    const { name, alternativeNumber, phoneNumber } = req.body;
+    const { name, alternativeNumber, phoneNumber, email } = req.body;
     const user = await User.findById(req.user.id);
 
     if (!user) {
@@ -54,6 +54,7 @@ exports.updateProfile = async (req, res) => {
     }
 
     if (name) user.name = name;
+    if (email) user.email = email;
     if (alternativeNumber) user.alternativeNumber = alternativeNumber;
     if (phoneNumber) user.phoneNumber = phoneNumber;
 

@@ -9,6 +9,7 @@ const {
   refreshToken,
   logout,
   deleteAccount,
+  getMe,
 } = require('../controllers/authController');
 const { protect } = require('../middleware/auth');
 
@@ -88,6 +89,11 @@ router.post(
       .withMessage('OTP is required')
       .isLength({ min: 6, max: 6 })
       .withMessage('OTP must be 6 digits'),
+    body('name')
+      .optional()
+      .trim()
+      .isLength({ min: 2 })
+      .withMessage('Name must be at least 2 characters'),
   ],
   verifyOTP
 );
@@ -97,6 +103,9 @@ router.post('/refresh', refreshToken);
 
 // @route   POST /api/auth/logout
 router.post('/logout', protect, logout);
+
+// @route   GET /api/auth/me
+router.get('/me', protect, getMe);
 
 // @route   DELETE /api/auth/delete-account
 router.delete('/delete-account', protect, deleteAccount);

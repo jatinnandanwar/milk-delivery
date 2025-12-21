@@ -61,7 +61,7 @@ const subscriptionSchema = new mongoose.Schema(
     billingCycle: {
       type: String,
       enum: ['daily', 'weekly', 'monthly'],
-      default: 'daily',
+      default: 'monthly',
     },
   },
   {

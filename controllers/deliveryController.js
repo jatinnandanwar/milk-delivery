@@ -3,6 +3,20 @@ const Subscription = require('../models/Subscription');
 const Notification = require('../models/Notification');
 const { validationResult } = require('express-validator');
 
+// Helper function to calculate distance between two coordinates using Haversine formula
+const calculateDistance = (lat1, lon1, lat2, lon2) => {
+  const R = 6371; // Radius of the Earth in km
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  const distance = R * c; // Distance in km
+  return distance;
+};
+
 // ==================== CUSTOMER ROUTES ====================
 
 // @desc    Get today's delivery status
@@ -251,8 +265,8 @@ exports.markDelivered = async (req, res) => {
 
     delivery.status = 'delivered';
     delivery.deliveredDate = new Date();
-    delivery.paymentStatus = 'paid'; // Assuming cash on delivery
-    delivery.paymentMethod = 'cash';
+    // delivery.paymentStatus = 'paid'; // Assuming cash on delivery
+    // delivery.paymentMethod = 'cash';
 
     if (latitude && longitude) {
       delivery.location = {
@@ -284,19 +298,19 @@ exports.markDelivered = async (req, res) => {
     );
 
     // Send email notification
-    const User = require('../models/User');
-    const Product = require('../models/Product');
-    const user = await User.findById(delivery.user);
-    const product = await Product.findById(delivery.product);
-    if (user && user.email) {
-      const { sendDeliveryNotificationEmail } = require('../services/emailService');
-      sendDeliveryNotificationEmail(user.email, user.name, {
-        status: 'completed',
-        productName: product ? product.name : 'Product',
-        date: delivery.deliveredDate.toDateString(),
-        message: 'Your delivery has been completed successfully',
-      }).catch(console.error);
-    }
+    // const User = require('../models/User');
+    // const Product = require('../models/Product');
+    // const user = await User.findById(delivery.user);
+    // const product = await Product.findById(delivery.product);
+    // if (user && user.email) {
+    //   const { sendDeliveryNotificationEmail } = require('../services/emailService');
+    //   sendDeliveryNotificationEmail(user.email, user.name, {
+    //     status: 'completed',
+    //     productName: product ? product.name : 'Product',
+    //     date: delivery.deliveredDate.toDateString(),
+    //     message: 'Your delivery has been completed successfully',
+    //   }).catch(console.error);
+    // }
 
     res.status(200).json({
       success: true,
@@ -357,19 +371,19 @@ exports.markFailed = async (req, res) => {
     );
 
     // Send email notification
-    const User = require('../models/User');
-    const Product = require('../models/Product');
-    const user = await User.findById(delivery.user);
-    const product = await Product.findById(delivery.product);
-    if (user && user.email) {
-      const { sendDeliveryNotificationEmail } = require('../services/emailService');
-      sendDeliveryNotificationEmail(user.email, user.name, {
-        status: 'failed',
-        productName: product ? product.name : 'Product',
-        date: new Date().toDateString(),
-        message: `Delivery failed: ${failureReason}. ${failureNotes || ''}`,
-      }).catch(console.error);
-    }
+    // const User = require('../models/User');
+    // const Product = require('../models/Product');
+    // const user = await User.findById(delivery.user);
+    // const product = await Product.findById(delivery.product);
+    // if (user && user.email) {
+    //   const { sendDeliveryNotificationEmail } = require('../services/emailService');
+    //   sendDeliveryNotificationEmail(user.email, user.name, {
+    //     status: 'failed',
+    //     productName: product ? product.name : 'Product',
+    //     date: new Date().toDateString(),
+    //     message: `Delivery failed: ${failureReason}. ${failureNotes || ''}`,
+    //   }).catch(console.error);
+    // }
 
     res.status(200).json({
       success: true,
@@ -435,7 +449,7 @@ exports.getOptimizedRoutes = async (req, res) => {
   }
 };
 
-// @desc    Reassign delivery
+// @desc    Reassign delivery and set permanent assignment for user
 // @route   PUT /api/admin/delivery/reassign/:id
 // @access  Private/Admin
 exports.reassignDelivery = async (req, res) => {
@@ -460,7 +474,7 @@ exports.reassignDelivery = async (req, res) => {
       });
     }
 
-    const delivery = await Delivery.findById(req.params.id);
+    const delivery = await Delivery.findById(req.params.id).populate('user');
     if (!delivery) {
       return res.status(404).json({
         success: false,
@@ -468,28 +482,166 @@ exports.reassignDelivery = async (req, res) => {
       });
     }
 
-    delivery.deliveryBoy = deliveryBoyId;
-    delivery.status = 'assigned';
-    await delivery.save();
+    const userId = delivery.user._id || delivery.user;
+
+    // Set permanent assignment for the user
+    await User.findByIdAndUpdate(userId, { assignedDeliveryBoy: deliveryBoyId });
+
+    // Update all pending and assigned deliveries for this user
+    await Delivery.updateMany(
+      {
+        user: userId,
+        status: { $in: ['pending', 'assigned'] },
+      },
+      {
+        deliveryBoy: deliveryBoyId,
+        status: 'assigned',
+      }
+    );
 
     // Create notification for delivery boy
     await Notification.create({
       user: deliveryBoyId,
       title: 'New Delivery Assigned',
-      message: `You have been assigned a new delivery`,
+      message: `You have been assigned deliveries for a customer`,
       type: 'delivery',
       relatedId: delivery._id,
     });
 
     res.status(200).json({
       success: true,
-      message: 'Delivery reassigned successfully',
-      data: delivery,
+      message: 'Delivery reassigned successfully. All current and future deliveries for this user will be assigned to this delivery boy.',
+      data: {
+        deliveryBoy: {
+          id: deliveryBoy._id,
+          name: deliveryBoy.name,
+          phoneNumber: deliveryBoy.phoneNumber,
+        },
+      },
     });
   } catch (error) {
     res.status(500).json({
       success: false,
       message: 'Error reassigning delivery',
+      error: error.message,
+    });
+  }
+};
+
+// @desc    Assign pending deliveries to nearest delivery boys
+// @route   POST /api/admin/delivery/assign
+// @access  Private/Admin
+exports.assignDeliveries = async (req, res) => {
+  try {
+    const User = require('../models/User');
+
+    // Get today's date
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+
+    // Get all pending deliveries for today with user populated
+    const pendingDeliveries = await Delivery.find({
+      scheduledDate: { $gte: today, $lt: tomorrow },
+      status: 'pending',
+    }).populate('user', 'addresses assignedDeliveryBoy');
+
+    if (pendingDeliveries.length === 0) {
+      return res.status(200).json({
+        success: true,
+        message: 'No pending deliveries to assign',
+      });
+    }
+
+    // Get all active delivery boys with their addresses
+    const deliveryBoys = await User.find({
+      role: 'delivery_boy',
+      isActive: true,
+      isDeleted: false,
+    }).select('name phoneNumber addresses');
+
+    if (deliveryBoys.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'No active delivery boys available',
+      });
+    }
+
+    let assignedCount = 0;
+
+    for (const delivery of pendingDeliveries) {
+      let assignedBoy = null;
+
+      // Check if user has a permanently assigned delivery boy
+      if (delivery.user.assignedDeliveryBoy) {
+        assignedBoy = deliveryBoys.find(boy => boy._id.toString() === delivery.user.assignedDeliveryBoy.toString());
+      }
+
+      if (!assignedBoy) {
+        // Get delivery location
+        const deliveryLat = delivery.location?.latitude;
+        const deliveryLon = delivery.location?.longitude;
+
+        if (!deliveryLat || !deliveryLon) {
+          // If no location, skip
+          continue;
+        }
+
+        // Find nearest delivery boy
+        let nearestBoy = null;
+        let minDistance = Infinity;
+
+        for (const boy of deliveryBoys) {
+          // Find the closest address of the delivery boy
+          for (const address of boy.addresses) {
+            if (address.coordinates?.latitude && address.coordinates?.longitude) {
+              const distance = calculateDistance(
+                deliveryLat, deliveryLon,
+                address.coordinates.latitude, address.coordinates.longitude
+              );
+              if (distance < minDistance) {
+                minDistance = distance;
+                nearestBoy = boy;
+              }
+            }
+          }
+        }
+
+        assignedBoy = nearestBoy;
+      }
+
+      if (assignedBoy) {
+        // Assign delivery to the boy
+        delivery.deliveryBoy = assignedBoy._id;
+        delivery.status = 'assigned';
+        await delivery.save();
+
+        // Create notification
+        await Notification.create({
+          user: assignedBoy._id,
+          title: 'New Delivery Assigned',
+          message: `You have been assigned a new delivery`,
+          type: 'delivery',
+          relatedId: delivery._id,
+        });
+
+        assignedCount++;
+      }
+    }
+
+    res.status(200).json({
+      success: true,
+      message: `${assignedCount} deliveries assigned successfully`,
+      data: {
+        totalPending: pendingDeliveries.length,
+        assigned: assignedCount,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: 'Error assigning deliveries',
       error: error.message,
     });
   }

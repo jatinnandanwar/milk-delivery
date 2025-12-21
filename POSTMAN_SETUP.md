@@ -31,7 +31,7 @@ The collection uses the following variables:
 1. **Request OTP**
    - Endpoint: `POST /api/auth/request-otp`
    - Body: `{ "phoneNumber": "+1234567890" }`
-   - Check console/logs for OTP (if Twilio not configured)
+   - Check console/logs for OTP (if 2Factor not configured)
 
 2. **Verify OTP & Login**
    - Endpoint: `POST /api/auth/verify-otp`
