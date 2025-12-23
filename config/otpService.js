@@ -27,16 +27,16 @@ const sendOTP = async (phoneNumber) => {
     if (process.env.TWOFACTOR_API_KEY) {
       try {
         // Format phone number with +91 prefix if not present
-        // const formattedPhone = phoneNumber.startsWith('+') ? phoneNumber : `+91${phoneNumber.replace(/^91/, '')}`;
+        const formattedPhone = phoneNumber.startsWith('+') ? phoneNumber : `+91${phoneNumber.replace(/^91/, '')}`;
 
-        // const url = `https://2factor.in/API/V1/${process.env.TWOFACTOR_API_KEY}/SMS/${formattedPhone}/${otp}/DRP`;
+        const url = `https://2factor.in/API/V1/${process.env.TWOFACTOR_API_KEY}/SMS/${formattedPhone}/${otp}/DRP`;
 
-        // const response = await axios.get(url);
+        const response = await axios.get(url);
 
-        // // 2Factor API typically returns success status
-        // if (response.data && response.data.Status !== 'Success') {
-        //   throw new Error('Failed to send OTP via 2Factor');
-        // }
+        // 2Factor API typically returns success status
+        if (response.data && response.data.Status !== 'Success') {
+          throw new Error('Failed to send OTP via 2Factor');
+        }
       } catch (error) {
         console.error('2Factor error:', error.response?.data || error.message);
         // For development, log OTP to console
